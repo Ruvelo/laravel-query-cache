@@ -1,0 +1,76 @@
+{
+    "name": "ruvelo/laravel-query-cache",
+    "description": "Cache Eloquent query results in Laravel 12 and 13: a drop-in successor to rennokki/laravel-eloquent-query-cache. Same methods, works with Laravel 13's cache defaults, invalidation on every cache store, mass updates included.",
+    "keywords": [
+        "laravel",
+        "eloquent",
+        "cache",
+        "query-cache",
+        "remember",
+        "query",
+        "sql",
+        "laravel-eloquent-query-cache"
+    ],
+    "license": "Apache-2.0",
+    "type": "library",
+    "authors": [
+        {
+            "name": "François Bultez",
+            "homepage": "https://github.com/francoisbultez",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "laravel/framework": "^12.8|^13.0"
+    },
+    "require-dev": {
+        "chelout/laravel-relationship-events": "^4.0|^5.0",
+        "larastan/larastan": "^3.13",
+        "laravel/pint": "^1.32",
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^11.5|^12.0"
+    },
+    "suggest": {
+        "chelout/laravel-relationship-events": "Lets getCacheTagsToInvalidateOnUpdate() see which relation and models an attach, detach or pivot update touched."
+    },
+    "conflict": {
+        "rennokki/laravel-eloquent-query-cache": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Ruvelo\\QueryCache\\": "src/"
+        },
+        "files": [
+            "src/aliases.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Ruvelo\\QueryCache\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "pint --test",
+        "format": "pint",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "check": [
+            "@lint",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Ruvelo\\QueryCache\\QueryCacheServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

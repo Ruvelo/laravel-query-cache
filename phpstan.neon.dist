@@ -1,0 +1,13 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - src
+        # Models using the traits, so PHPStan analyses them in a class.
+        - tests/Fixtures/Models
+    excludePaths:
+        # Written as for the old package, on purpose.
+        - tests/Fixtures/Models/LegacyNote.php
+    treatPhpDocTypesAsCertain: false

@@ -1,0 +1,12 @@
+Laravel Query Cache
+Copyright 2026 Francois Bultez
+
+This package continues rennokki/laravel-eloquent-query-cache
+(https://github.com/renoki-co/laravel-eloquent-query-cache),
+Copyright Renoki Co., licensed under the Apache License, Version 2.0.
+
+It keeps that package's API: the names, properties and methods of its
+QueryCacheable and QueryCacheModule traits, its query builder, its
+FlushQueryCacheObserver and its QueryCacheModuleInterface. Their code was
+changed for Laravel 12 and 13; CHANGELOG.md and the README's "What changed,
+on purpose" list how.
