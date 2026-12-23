@@ -7,7 +7,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    versioning-strategy: increase-if-necessary
+    versioning-strategy: widen
     groups:
       composer:
         patterns: ['*']
