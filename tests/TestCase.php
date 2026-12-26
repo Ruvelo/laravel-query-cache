@@ -45,7 +45,8 @@ abstract class TestCase extends Orchestra
         $config->set('database.redis.cache', [
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'port' => (int) env('REDIS_PORT', 6379),
-            'database' => 5,
+            // Flushed by the tests: never a database something else uses.
+            'database' => (int) env('REDIS_TEST_DATABASE', 15),
         ]);
         $config->set('cache.default', $this->store);
     }

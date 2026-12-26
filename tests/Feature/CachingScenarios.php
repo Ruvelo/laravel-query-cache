@@ -219,7 +219,10 @@ abstract class CachingScenarios extends TestCase
             $query = Post::cacheFor(60)->toBase();
             $query->columns = ['*'];
             $query->getCache()->put($query->getCacheKey(), ['query-cache:rows' => ['a' => [['o' => ['id' => $post->id, 'title' => 'Before']]]]], 60);
-            $this->assertSame('Before', Post::cacheFor(60)->get()->first()?->title, 'The stale entry is in place');
+            $this->assertNotNull($query->getCache()->get($query->getCacheKey()), 'The stale entry is in place');
+
+            // This transaction wrote: its own reads skip the cache until it ends.
+            $this->assertSame('After', Post::cacheFor(60)->get()->first()?->title);
         });
 
         $this->assertSame('After', Post::cacheFor(60)->get()->first()?->title);

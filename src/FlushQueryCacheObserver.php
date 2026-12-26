@@ -7,6 +7,7 @@ namespace Ruvelo\QueryCache;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
+use Ruvelo\QueryCache\Query\Builder;
 
 /**
  * Flushes a model's cached queries when it changes: what $flushCacheOnUpdate
@@ -137,6 +138,16 @@ class FlushQueryCacheObserver
 
         if (! $tags) {
             throw new LogicException("Automatic invalidation for {$class} needs at least one tag: getCacheBaseTags() or getCacheTagsToInvalidateOnUpdate() returned none.");
+        }
+
+        // Through the model's own connection, so a write on another one
+        // (Post::on('tenant')) flushes again when that one commits.
+        $query = $model->newQueryWithoutScopes()->getQuery();
+
+        if ($query instanceof Builder) {
+            $query->flushQueryCache($tags);
+
+            return;
         }
 
         $flush = [$model, 'flushQueryCache'];

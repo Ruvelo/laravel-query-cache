@@ -10,7 +10,7 @@ Thanks for helping! Bug reports, docs fixes and features are all welcome.
 
 ## Setup
 
-You need PHP 8.3+ and Composer. Redis is optional: with a server on `127.0.0.1:6379` and the `redis` extension, the suite runs against it too (it uses database 5, and empties it); without, those tests are skipped.
+You need PHP 8.3+ and Composer. Redis is optional: set `REDIS_HOST` (and `REDIS_PORT` if it isn't 6379) and the suite runs against it too, on database 15 (`REDIS_TEST_DATABASE` to change it), **which it empties**. Point it at a Redis nothing else uses. Without `REDIS_HOST`, those tests are skipped.
 
 ```bash
 git clone https://github.com/<you>/laravel-query-cache && cd laravel-query-cache
