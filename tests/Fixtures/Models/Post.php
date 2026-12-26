@@ -40,4 +40,10 @@ class Post extends Model
     {
         return $this->belongsToMany(Label::class, 'label_post', 'post_id', 'label_id')->withPivot('pinned');
     }
+
+    /** @return BelongsToMany<Label, $this, LabelPivot> */
+    public function labelsUsing(): BelongsToMany
+    {
+        return $this->belongsToMany(Label::class, 'label_post', 'post_id', 'label_id')->using(LabelPivot::class)->withPivot('pinned');
+    }
 }

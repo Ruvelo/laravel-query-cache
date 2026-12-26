@@ -202,7 +202,10 @@ trait QueryCacheModule
         $connection = $this->connection;
 
         if ($connection instanceof Connection && $this->queryCacheInTransaction()) {
-            $connection->afterCommit(fn () => QueryCache::flush($tag, $store));
+            // Once per tag and transaction, not once per write.
+            if (self::queryCacheWritten($connection, $tag.'|'.$store)) {
+                $connection->afterCommit(fn () => QueryCache::flush($tag, $store));
+            }
         }
 
         return true;
@@ -431,6 +434,12 @@ trait QueryCacheModule
             return $callback();
         }
 
+        // After a write in this transaction, another request may have
+        // cached the rows as they were: read the database until it commits.
+        if ($this->queryCacheInTransaction() && self::queryCacheWrittenIn($this->connection)) {
+            return $callback();
+        }
+
         $cache = $this->getCache();
         $key = $this->getCacheKey($method, $id);
         $stored = $cache->get($key);
@@ -449,6 +458,11 @@ trait QueryCacheModule
         }
 
         $payload = ['query-cache:'.$kind => Packer::pack($value)];
+
+        // "3600" from config(): the number it means.
+        if (is_string($time) && is_numeric($time)) {
+            $time = (int) $time;
+        }
 
         if ($time === null || (is_int($time) && $time < 0)) {
             $cache->forever($key, $payload);
@@ -501,6 +515,73 @@ trait QueryCacheModule
         }
 
         return ':v:'.implode(',', (new TagVersions($cache, QueryCache::prefix()))->of($tags));
+    }
+
+    /**
+     * The tags flushed in each connection's current transaction, keyed by
+     * Laravel's record of that transaction, so a rolled-back one is forgotten.
+     *
+     * @var \WeakMap<object, array<string, true>>|null
+     */
+    private static ?\WeakMap $queryCacheWrites = null;
+
+    /**
+     * Record a flush inside the current transaction. True the first time
+     * for this tag in this transaction.
+     */
+    private static function queryCacheWritten(Connection $connection, string $tag): bool
+    {
+        $transaction = self::queryCacheTransaction($connection);
+
+        if ($transaction === null) {
+            return true;
+        }
+
+        self::$queryCacheWrites ??= new \WeakMap;
+        $tags = self::$queryCacheWrites[$transaction] ?? [];
+
+        if (isset($tags[$tag])) {
+            return false;
+        }
+
+        $tags[$tag] = true;
+        self::$queryCacheWrites[$transaction] = $tags;
+
+        return true;
+    }
+
+    /**
+     * Whether the connection's current transaction has written.
+     */
+    private static function queryCacheWrittenIn(mixed $connection): bool
+    {
+        if (! $connection instanceof Connection || self::$queryCacheWrites === null) {
+            return false;
+        }
+
+        $transaction = self::queryCacheTransaction($connection);
+
+        return $transaction !== null && isset(self::$queryCacheWrites[$transaction]);
+    }
+
+    /**
+     * Laravel's record of the connection's innermost transaction of the
+     * app's own, or null.
+     */
+    private static function queryCacheTransaction(Connection $connection): ?object
+    {
+        $container = Container::getInstance();
+
+        if ($connection->transactionLevel() === 0 || ! $container->bound('db.transactions')) {
+            return null;
+        }
+
+        $name = $connection->getName();
+        $transaction = $container->make('db.transactions')
+            ->callbackApplicableTransactions()
+            ->last(fn ($transaction) => $transaction->connection === $name);
+
+        return is_object($transaction) ? $transaction : null;
     }
 
     /**

@@ -101,13 +101,31 @@ trait QueryCacheable
     }
 
     /**
+     * Whether writes flush this model's cached queries.
+     *
+     * @internal
+     */
+    public static function queryCacheFlushesOnWrite(): bool
+    {
+        return static::flushesQueryCacheOnUpdate();
+    }
+
+    /**
      * Whether writes flush this model's cached queries: the
      * $flushCacheOnUpdate property.
      */
     protected static function flushesQueryCacheOnUpdate(): bool
     {
-        // An optional property, declared by the models that want it.
-        return property_exists(static::class, 'flushCacheOnUpdate') && static::$flushCacheOnUpdate;
+        // An optional property, declared by the models that want it. As in
+        // the old package it's static; one declared without `static` reads
+        // as intended instead of crashing the model.
+        if (! property_exists(static::class, 'flushCacheOnUpdate')) {
+            return false;
+        }
+
+        $property = new \ReflectionProperty(static::class, 'flushCacheOnUpdate');
+
+        return (bool) ($property->isStatic() ? $property->getValue() : $property->getDefaultValue());
     }
 
     /**

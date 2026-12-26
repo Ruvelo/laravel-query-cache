@@ -6,6 +6,7 @@ namespace Ruvelo\QueryCache\Query;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as BaseBuilder;
+use Illuminate\Support\Collection;
 use Ruvelo\QueryCache\Contracts\QueryCacheModuleInterface;
 use Ruvelo\QueryCache\Traits\QueryCacheModule;
 
@@ -173,6 +174,30 @@ class Builder extends BaseBuilder implements QueryCacheModuleInterface
     public function insertGetId(array $values, $sequence = null)
     {
         return $this->flushQueryCacheAfterWrite(parent::insertGetId($values, $sequence));
+    }
+
+    /**
+     * Laravel 13's insert that returns the rows, also what Eloquent saves
+     * a model with $refreshes through.
+     *
+     * @param  array<mixed>  $values
+     * @param  non-empty-array<int, non-empty-string>  $returning
+     * @return Collection<int, \stdClass>
+     */
+    public function insertReturning(array $values, array $returning = ['*'])
+    {
+        return $this->flushQueryCacheAfterWrite(parent::insertReturning($values, $returning));
+    }
+
+    /**
+     * @param  array<mixed>  $values
+     * @param  non-empty-array<int, non-empty-string>  $returning
+     * @param  non-empty-array<int, non-empty-string>|non-empty-string|null  $uniqueBy
+     * @return Collection<int, \stdClass>
+     */
+    public function insertOrIgnoreReturning(array $values, array $returning = ['*'], array|string|null $uniqueBy = null)
+    {
+        return $this->flushQueryCacheAfterWrite(parent::insertOrIgnoreReturning($values, $returning, $uniqueBy));
     }
 
     /**

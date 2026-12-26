@@ -47,7 +47,7 @@ Coming from rennokki/laravel-eloquent-query-cache? Swap the package; your models
 - **Invalidation on every cache store.** Redis and Memcached flush by tag; file, database and DynamoDB stores get the same result, and nothing else in the store is touched.
 - **No stale results from mass writes.** `Post::where(...)->update()`, `insert()`, `upsert()`, `increment()`, `delete()` and pivot writes flush the model, though they fire no model events.
 - **No stale results from related models.** A query with `whereHas('comments')`, `withCount('comments')`, a subquery or a union is flushed when comments change, not only when posts do.
-- **Transactions.** Rows read inside a transaction aren't cached, and flushes run again after the commit.
+- **Transactions.** Rows read inside a transaction aren't cached, and flushes run again after the commit. Once a transaction has written, its own reads go to the database until it ends.
 - **More is cached**: `pluck()` and `exists()` too.
 - A config file with an on/off switch, a store and a prefix; `QueryCache::flush()` for any tag; `php artisan query-cache:flush`.
 
@@ -81,13 +81,17 @@ Every method takes what it took, apart from these fixes:
 | Flushing on a file, database or DynamoDB store | Emptied the whole store: every other value the app cached, rate limiter counts included | Flushes only the results with that tag |
 | `Post::where(...)->update()`, `insert()`, `upsert()`, `delete()`, `increment()` | Fired no model events, so the cache kept stale results | Flush the model, when it has `$flushCacheOnUpdate` |
 | `whereHas()`, `withCount()`, subqueries, unions | Tagged with the outer model only: a new comment left `Post::has('comments')` stale | Tagged with every model they read |
-| Reads inside a transaction | Cached, even when the transaction rolled back | Not stored. Flushes inside a transaction run again after the commit |
+| Reads inside a transaction | Cached, even when the transaction rolled back | Not stored, and after a write in the transaction not read from the cache either. Flushes inside a transaction run again after the commit, on the model's own connection |
 | `pluck()`, `exists()` | Not cached | Cached |
 | `lockForUpdate()->cacheFor(60)` | Cached, so the lock was never taken | Locking reads always reach the database |
 | `cacheFor(0)`, `$cacheFor = 0` | Cached forever | Not cached. `cacheForever()` or a negative number caches forever |
 | `$cacheUsePlainKey = false` | Plain keys: having the property was enough | Hashed keys, as it says |
 | `Post::flushQueryCache()` | Returned a query builder | Returns `true` |
 | Cache keys | Connection, method, SQL, bindings | Also the database name, so tenants that switch databases on one connection don't share results |
+| `protected $flushCacheOnUpdate` (not `static`) | Silently ignored | Read as meant: the model flushes. The documented form stays `protected static` |
+| `$cacheFor = '3600'`, or `cacheForValue()` returning `config(...)` from `.env` | Cached: a numeric string is a number | The same: a numeric string is read as seconds |
+| Pivot writes through a custom pivot class (`->using(...)`) | Never flushed | Flush the parent and the related model, when they flush on update |
+| A custom `Query\Builder` overriding `get()` or `getFromQueryCache()` | Saw every read | Reads are cached at `runSelect()` (and `exists()`): override `rememberInQueryCache()` to change how a read is cached |
 | Laravel | 10 to 12 | 12.8+ and 13 |
 
 ## Usage
@@ -117,7 +121,7 @@ Post::dontCache()->get();     // this one goes to the database (doNotCache() wor
 Post::cacheFor(60)->get();    // this one keeps its results for a minute
 ```
 
-Every read is cached: `get()`, `first()`, `find()`, `pluck()`, `value()`, `exists()`, `count()` and the other aggregates, `paginate()`, `simplePaginate()` and `chunk()`. Eager loads use the related model's own settings. Locking reads (`lockForUpdate()`, `sharedLock()`) and reads on the write connection never come from the cache.
+Every read is cached: `get()`, `first()`, `find()`, `pluck()`, `value()`, `exists()`, `count()` and the other aggregates, `paginate()`, `simplePaginate()`, `chunk()` and `lazy()` (it reads in chunks). `cursor()` streams rows one at a time and isn't cached. Eager loads use the related model's own settings. Locking reads (`lockForUpdate()`, `sharedLock()`) and reads on the write connection never come from the cache.
 
 Results come back as they would from the database: models, with their casts and `afterQuery()` callbacks applied.
 
@@ -162,11 +166,18 @@ Post::where('draft', true)->update(['draft' => false]); // flushed too
 Post::insert([...]);  Post::upsert([...], ['id']);  Post::whereKey(3)->delete();
 $post->increment('views');  Post::truncate();
 $post->labels()->attach($label);                       // flushes Label's queries, when Label flushes on update
+$post->labelsUsing()->attach($label);                  // with a custom pivot class: flushes Post's and Label's
 ```
+
+A pivot write without a custom pivot class goes through the related model's query builder, so it flushes the related model only: give it `$flushCacheOnUpdate` too, or add [relationship events](#relationship-events) to flush the parent. With a custom pivot class (`->using(LabelPivot::class)`), both sides are flushed.
 
 Queries that read another model through `whereHas()`, `has()`, `withCount()`, a subquery, a join on a subquery or a union are flushed when either model changes.
 
 Writes that don't go through the model, such as `DB::table('posts')->update()` or another app writing to the database, can't be seen. Flush after them with [`QueryCache::flush()`](#by-tag).
+
+Writes flush the model's own store (`$cacheDriver`, else the config's). A single query cached in another store with `->cacheDriver('...')` isn't flushed by them: flush it with `QueryCache::flush($tag, store: '...')`, or give the model that store.
+
+On Redis, tagged entries leave their tag sets behind as they expire. Schedule Laravel's `cache:prune-stale-tags` to clear them: `Schedule::command('cache:prune-stale-tags')->hourly();`
 
 ### By tag
 

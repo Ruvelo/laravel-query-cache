@@ -7,6 +7,7 @@ namespace Ruvelo\QueryCache;
 use Illuminate\Support\ServiceProvider;
 use Ruvelo\QueryCache\Console\FlushCommand;
 use Ruvelo\QueryCache\Console\MigrateCommand;
+use Ruvelo\QueryCache\Support\PivotWrites;
 
 /**
  * Optional: models cache without it. It brings the config file and the
@@ -21,6 +22,8 @@ final class QueryCacheServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        PivotWrites::listen();
+
         if (! $this->app->runningInConsole()) {
             return;
         }
