@@ -518,13 +518,6 @@ trait QueryCacheModule
     }
 
     /**
-     * Tags of the cacheable queries a builder embeds and keeps as builders:
-     * whereHas() and whereExists() subqueries, nested wheres, unions, and
-     * the wheres of joins.
-     *
-     * @return list<string>
-     */
-    /**
      * The tags flushed in each connection's current transaction, keyed by
      * Laravel's record of that transaction, so a rolled-back one is forgotten.
      *
@@ -591,6 +584,13 @@ trait QueryCacheModule
         return is_object($transaction) ? $transaction : null;
     }
 
+    /**
+     * Tags of the cacheable queries a builder embeds and keeps as builders:
+     * whereHas() and whereExists() subqueries, nested wheres, unions, and
+     * the wheres of joins.
+     *
+     * @return list<string>
+     */
     private static function cacheTagsNestedIn(BaseBuilder $query): array
     {
         $tags = [];
